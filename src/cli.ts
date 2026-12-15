@@ -1,12 +1,14 @@
 import { promises as fs } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { analyzeRepository, VERSION } from './core/analyze.js';
 import { sanitizeTerminalLine } from './core/terminal.js';
 import { renderReport, type ReportFormat } from './reporters/index.js';
 
 interface CliOptions {
   root: string;
+  demo: boolean;
   format: ReportFormat;
   output?: string;
   stdout: boolean;
@@ -29,6 +31,7 @@ Usage
   archlens [path] [options]
 
 Options
+      --demo             Map the bundled sample instead of a local repository
   -f, --format <type>    html (default), json, or mermaid
   -o, --output <file>    Output path; use - for stdout
       --stdout           Write the report to stdout
@@ -44,6 +47,8 @@ Options
   -v, --version          Show the version
 
 Examples
+  archlens --demo
+  archlens --demo --impact pyutil/worker.py --format json --stdout
   archlens .
   archlens . --open
   archlens ./services/api --format json --stdout
@@ -60,6 +65,7 @@ function takeValue(args: readonly string[], index: number, flag: string, allowDa
 export function parseCliArgs(args: readonly string[]): CliOptions {
   let root = '.';
   let rootSeen = false;
+  let demo = false;
   let format: ReportFormat = 'html';
   let output: string | undefined;
   let stdout = false;
@@ -79,12 +85,16 @@ export function parseCliArgs(args: readonly string[]): CliOptions {
     if (argument === '--') {
       const remaining = args.slice(index + 1);
       if (remaining.length > 1 || rootSeen) throw new Error('Only one repository path may be provided.');
-      if (remaining[0]) root = remaining[0];
+      if (remaining[0]) {
+        root = remaining[0];
+        rootSeen = true;
+      }
       break;
     }
     if (argument === '-h' || argument === '--help') help = true;
     else if (argument === '-v' || argument === '--version') version = true;
     else if (argument === '-q' || argument === '--quiet') quiet = true;
+    else if (argument === '--demo') demo = true;
     else if (argument === '--open') open = true;
     else if (argument === '--stdout') stdout = true;
     else if (argument === '--no-gitignore') useGitignore = false;
@@ -122,12 +132,17 @@ export function parseCliArgs(args: readonly string[]): CliOptions {
       rootSeen = true;
     }
   }
+  if (demo) {
+    if (rootSeen) throw new Error('--demo cannot be combined with a repository path.');
+    root = fileURLToPath(new URL('../test/fixtures/polyglot/', import.meta.url));
+    if (impact.length === 0) impact.push('src/a.ts');
+  }
   if (stdout && output !== undefined && output !== '-') {
     throw new Error('--stdout cannot be combined with --output unless the output is "-".');
   }
   if (open && (stdout || output === '-')) throw new Error('--open cannot be used when the report is written to stdout.');
   if (open && format !== 'html') throw new Error('--open is only available for HTML reports.');
-  const result: CliOptions = { root, format, stdout, useGitignore, include, exclude, impact, maxFiles, open, quiet, help, version };
+  const result: CliOptions = { root, demo, format, stdout, useGitignore, include, exclude, impact, maxFiles, open, quiet, help, version };
   if (output !== undefined) result.output = output;
   if (title !== undefined) result.title = title;
   return result;
@@ -145,7 +160,8 @@ async function openInBrowser(file: string): Promise<void> {
   });
 }
 
-function defaultOutput(format: ReportFormat): string {
+function defaultOutput(format: ReportFormat, demo: boolean): string {
+  if (demo) return `archlens-demo.${format === 'mermaid' ? 'mmd' : format}`;
   if (format === 'json') return 'archlens-report.json';
   if (format === 'mermaid') return 'archlens-graph.mmd';
   return 'archlens-report.html';
@@ -168,7 +184,10 @@ export async function run(args: readonly string[]): Promise<void> {
     return;
   }
   const toStdout = options.stdout || options.output === '-';
-  if (!options.quiet && !toStdout) process.stderr.write(`◈ ArchLens scanning ${path.resolve(options.root)}\n`);
+  if (!options.quiet && !toStdout) {
+    const label = options.demo ? 'the bundled polyglot demo' : path.resolve(options.root);
+    process.stderr.write(`◈ ArchLens scanning ${sanitizeTerminalLine(label)}\n`);
+  }
   const result = await analyzeRepository({
     root: options.root,
     useGitignore: options.useGitignore,
@@ -182,7 +201,7 @@ export async function run(args: readonly string[]): Promise<void> {
     process.stdout.write(content);
     if (!options.quiet) writeWarnings(result.warnings);
   } else {
-    const outputPath = path.resolve(options.output ?? defaultOutput(options.format));
+    const outputPath = path.resolve(options.output ?? defaultOutput(options.format, options.demo));
     await fs.mkdir(path.dirname(outputPath), { recursive: true });
     await fs.writeFile(outputPath, content, 'utf8');
     if (!options.quiet) {
@@ -190,7 +209,7 @@ export async function run(args: readonly string[]): Promise<void> {
       if (result.impact) {
         process.stderr.write(`  Potential impact: ${result.impact.affectedFiles} importer(s) from ${result.impact.seeds.length} changed file(s)\n`);
       }
-      process.stderr.write(`  Report: ${outputPath}\n`);
+      process.stderr.write(`  Report: ${sanitizeTerminalLine(outputPath)}\n`);
       writeWarnings(result.warnings);
     }
     if (options.open) {

@@ -9,25 +9,23 @@
   <img alt="zero runtime dependencies" src="https://img.shields.io/badge/runtime_dependencies-0-7c8cff?style=flat-square" />
 </div>
 
-**ArchLens turns a source tree into an architecture map you can actually use.** One command finds local dependencies, circular dependency groups, change-risk hotspots, and the potential blast radius of a changed file across JavaScript, TypeScript, Python, and Go—then produces a private, self-contained interactive report.
+**Which files could break if you change one module?** ArchLens follows imports back to the files that depend on it. Explore cycles, hotspots and the shortest path to each affected importer in a standalone HTML report.
 
-No account. No upload. No background service. No runtime dependencies.
+[**Explore the dependency map ↗**](https://mockingbird777.github.io/archlens/) · [中文快速上手](README.zh-CN.md) · [Roadmap](https://github.com/mockingbird777/archlens/issues/3)
 
-<p align="center"><a href="https://mockingbird777.github.io/archlens/"><strong>Explore the live interactive report →</strong></a></p>
+### Try the bundled project
 
-### Map this repository in one command
-
-Run ArchLens from any source repository. It writes one offline HTML file and opens it in your browser:
+Use Node.js 20+, npm and Git. The new demo runs from `main` and includes its own source files. You can start in an empty folder.
 
 ```bash
-npx --yes github:mockingbird777/archlens . --open
+npx --yes github:mockingbird777/archlens#main --demo
 ```
 
+Open `archlens-demo.html`. The sample has **7 files, 6 edges and 2 cycles**. Change `src/a.ts` and follow the path through `src/b.ts` to `src/c.js`. These are potential review targets. Static imports alone cannot tell you which tests will fail.
+
 ```text
-◈ ArchLens scanning /path/to/repository
-✓ 30 files · 52 edges · 2 cycles
-  Report: /path/to/repository/archlens-report.html
-  Opened in your default browser.
+✓ 7 files · 6 edges · 2 cycles
+  Potential impact: 2 importer(s) from 1 changed file(s)
 ```
 
 <div align="center">
@@ -36,14 +34,14 @@ npx --yes github:mockingbird777/archlens . --open
 
 ## Quick start
 
-Requires [Node.js 20 or newer](https://nodejs.org/).
+Run the released CLI in a project directory. For the second command, substitute a file that exists in your project.
 
 ```bash
 # Generate a report without opening it
-npx --yes github:mockingbird777/archlens .
+npx --yes github:mockingbird777/archlens#v0.3.0 .
 
 # Trace every importer that could be affected by a change
-npx --yes github:mockingbird777/archlens . --impact src/config.ts --open
+npx --yes github:mockingbird777/archlens#v0.3.0 . --impact src/config.ts --open
 
 # Open the generated report
 open archlens-report.html       # macOS
@@ -53,11 +51,11 @@ xdg-open archlens-report.html  # Linux
 Or install the GitHub repository globally:
 
 ```bash
-npm install --global github:mockingbird777/archlens
+npm install --global github:mockingbird777/archlens#v0.3.0
 archlens ./your-repository
 ```
 
-The install runs the repository's `prepare` script to compile TypeScript before the CLI starts. npm registry commands such as `npx archlens` are intentionally not documented until a package is published there.
+The GitHub install uses `prepare` to build TypeScript. The v0.3.0 release supports local analysis. Use the `main` command above for `--demo`.
 
 ## Why ArchLens?
 
@@ -86,7 +84,7 @@ The default report is a single portable file with:
 - responsive layout and no CDN, analytics, fonts, or remote assets.
 
 ```bash
-npx --yes github:mockingbird777/archlens . --title "Payments service architecture"
+npx --yes github:mockingbird777/archlens#v0.3.0 . --title "Payments service architecture"
 ```
 
 ### JSON
@@ -94,7 +92,7 @@ npx --yes github:mockingbird777/archlens . --title "Payments service architectur
 Use the versioned schema for scripts and CI:
 
 ```bash
-npx --yes github:mockingbird777/archlens . --format json --stdout > architecture.json
+npx --yes github:mockingbird777/archlens#v0.3.0 . --format json --stdout > architecture.json
 ```
 
 The document includes `meta`, `summary`, `nodes`, `edges`, `unresolvedImports`, `cycles`, `hotspots`, optional `impact`, and non-fatal `warnings`. Impact results always include complete reachability, distance, and changed-file origin data; deterministic shortest witness paths are included within the materialization budget described below. Paths are repository-relative; source contents and absolute paths are never emitted.
@@ -106,7 +104,7 @@ The document includes `meta`, `summary`, `nodes`, `edges`, `unresolvedImports`, 
 Keep a graph next to your technical documentation:
 
 ```bash
-npx --yes github:mockingbird777/archlens ./packages/core --format mermaid --output docs/core-graph.mmd
+npx --yes github:mockingbird777/archlens#v0.3.0 ./packages/core --format mermaid --output docs/core-graph.mmd
 ```
 
 ## CLI reference
@@ -116,6 +114,7 @@ archlens [path] [options]
 
 -f, --format <type>    html (default), json, or mermaid
 -o, --output <file>    Output path; use - for stdout
+    --demo             Analyze the bundled sample (main branch)
     --stdout           Write the report to stdout
     --include <glob>   Only scan matching files (repeatable)
     --exclude <glob>   Ignore matching paths (repeatable)
@@ -132,10 +131,10 @@ archlens [path] [options]
 Examples:
 
 ```bash
-npx --yes github:mockingbird777/archlens . --exclude '**/*.test.ts' --exclude 'generated/**'
-npx --yes github:mockingbird777/archlens . --include 'packages/**' --max-files 50000
-npx --yes github:mockingbird777/archlens services/api -f json -o artifacts/api-architecture.json
-npx --yes github:mockingbird777/archlens . --impact packages/core --impact src/config.ts --open
+npx --yes github:mockingbird777/archlens#v0.3.0 . --exclude '**/*.test.ts' --exclude 'generated/**'
+npx --yes github:mockingbird777/archlens#v0.3.0 . --include 'packages/**' --max-files 50000
+npx --yes github:mockingbird777/archlens#v0.3.0 services/api -f json -o artifacts/api-architecture.json
+npx --yes github:mockingbird777/archlens#v0.3.0 . --impact packages/core --impact src/config.ts --open
 ```
 
 ArchLens always skips common generated or heavyweight directories such as `.git`, `node_modules`, `dist`, `build`, `coverage`, `vendor`, virtual environments, and language caches. It also evaluates common `.gitignore` rules, including wildcards, anchored paths, directory rules, and negation.
@@ -180,7 +179,7 @@ src/
 Install from GitHub, then use it as a library:
 
 ```bash
-npm install github:mockingbird777/archlens
+npm install github:mockingbird777/archlens#v0.3.0
 ```
 
 ```ts

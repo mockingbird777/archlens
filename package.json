@@ -18,6 +18,7 @@
     "assets/banner.svg",
     "assets/report-preview.svg",
     "bin",
+    "test/fixtures/polyglot",
     "dist",
     "!dist/test",
     "README.md",

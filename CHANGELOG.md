@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format is based on 
 
 ## [Unreleased]
 
+### Added
+
+- Run `archlens --demo` in an empty directory to map the bundled four-language sample and trace changes from `src/a.ts`. Demo reports have a separate filename.
+
 ### Fixed
 
 - Replaced quadratic impact-path copying with predecessor traversal and bounded witness materialization, with explicit JSON metadata and warnings when a complete path is omitted.

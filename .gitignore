@@ -7,5 +7,8 @@ coverage/
 archlens-report.html
 archlens-report.json
 archlens-graph.mmd
+archlens-demo.html
+archlens-demo.json
+archlens-demo.mmd
 .idea/
 .vscode/
